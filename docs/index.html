@@ -148,6 +148,26 @@
 
   .empty .split, .empty .legend, .empty .rows { opacity: .3; }
 
+  .tabs { display: inline-flex; padding: 4px; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 999px; margin: 0 0 36px; }
+  .tabs button {
+    border: 0; background: transparent; border-radius: 999px; padding: 9px 18px;
+    font: 500 15px/1 var(--sans); color: var(--muted); cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] { background: var(--vault); color: var(--on-vault); }
+  .tabs button:not([aria-selected="true"]):hover { color: var(--ink); }
+  .field .switch { margin: 0; font-size: 16px; color: var(--ink); }
+  .switch { display: flex; align-items: center; gap: 12px; cursor: pointer; font-weight: 500; }
+  .switch input { appearance: none; width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; cursor: pointer; transition: background .2s; margin: 0; flex: none; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch input:checked { background: var(--vault); }
+  .switch input:checked::after { transform: translateX(18px); }
+  [hidden] { display: none !important; }
+  .row.free .v { color: var(--gold); }
+  .plan { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .plan div { background: rgba(238, 244, 239, .06); border: 1px solid rgba(238, 244, 239, .12); border-radius: 16px; padding: 14px 16px; }
+  .plan span { display: block; font-size: 13px; color: var(--on-vault-muted); }
+  .plan b { display: block; font-family: var(--serif); font-weight: 400; font-size: 26px; margin-top: 4px; }
+
   footer {
     max-width: 1160px; margin: 0 auto; padding: 8px clamp(18px, 4vw, 40px) 48px;
     font-size: 13px; color: var(--muted);
@@ -161,7 +181,8 @@
     .lede { margin-bottom: 32px; }
     footer > :first-child { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .split i, .money { transition: none; } }
+  @media (max-width: 420px) { .plan { grid-template-columns: 1fr; } .tabs button { padding: 9px 14px; } }
+  @media (prefers-reduced-motion: reduce) { .split i, .money, .switch input, .switch input::after { transition: none; } }
 </style>
 </head>
 <body>
@@ -172,7 +193,13 @@
       Salário líquido 2026
     </div>
     <h1>Quanto do seu salário chega até você</h1>
-    <p class="lede">Com as tabelas de INSS e imposto de renda de 2026, já com a isenção para quem ganha até R$ 5.000.</p>
+    <p class="lede">Salário, férias e décimo terceiro, com as tabelas de INSS e imposto de renda de 2026 e a isenção para quem ganha até R$ 5.000.</p>
+
+    <div class="tabs" role="tablist" aria-label="O que calcular">
+      <button type="button" role="tab" data-mode="salario" aria-selected="true">Salário</button>
+      <button type="button" role="tab" data-mode="ferias" aria-selected="false">Férias</button>
+      <button type="button" role="tab" data-mode="decimo" aria-selected="false">13º salário</button>
+    </div>
 
     <div class="field">
       <label for="gross">Salário bruto mensal</label>
@@ -188,11 +215,26 @@
         <button type="button" id="deps-plus" aria-label="Adicionar dependente">+</button>
       </div>
     </div>
+
+    <div class="field" id="f-months" hidden>
+      <label id="months-label">Meses trabalhados no ano</label>
+      <div class="stepper" role="group" aria-labelledby="months-label">
+        <button type="button" id="months-minus" aria-label="Menos um mês">−</button>
+        <output id="months" aria-live="polite">12</output>
+        <button type="button" id="months-plus" aria-label="Mais um mês">+</button>
+      </div>
+      <div class="hint">Conta o mês em que você trabalhou 15 dias ou mais.</div>
+    </div>
+
+    <div class="field" id="f-sell" hidden>
+      <label class="switch"><input type="checkbox" id="sell"> Vender 10 dias de férias</label>
+      <div class="hint">Você descansa 20 dias e recebe os outros 10 em dinheiro, sem INSS nem imposto.</div>
+    </div>
   </section>
 
   <section class="statement" id="statement" aria-live="polite">
-    <p class="eyebrow">Você recebe por mês</p>
-    <output class="net" id="o-net" for="gross deps"></output>
+    <p class="eyebrow" id="o-eyebrow">Você recebe por mês</p>
+    <output class="net" id="o-net" for="gross"></output>
     <p class="verdict" id="o-verdict"></p>
 
     <div class="split" aria-hidden="true"><i class="n" id="b-net"></i><i class="s" id="b-inss"></i><i class="t" id="b-irrf"></i></div>
@@ -202,13 +244,10 @@
       <span style="--c: var(--tax)">Imposto de renda</span>
     </div>
 
-    <div class="rows">
-      <div class="row"><div class="row-head"><span class="k">Salário bruto</span><span class="v" id="o-gross"></span></div></div>
-      <details class="row minus">
-        <summary class="row-head"><span class="k">INSS<span class="toggle"></span></span><span class="v" id="o-inss"></span></summary>
-        <ul class="bands" id="o-bands"></ul>
-      </details>
-      <div class="row minus"><div class="row-head"><span class="k">Imposto de renda<span class="sub" id="o-irnote"></span></span><span class="v" id="o-irrf"></span></div></div>
+    <div class="rows" id="o-rows"></div>
+    <div class="plan" id="o-plan" hidden>
+      <div><span>1ª parcela, até 30 de novembro</span><b id="o-first"></b></div>
+      <div><span>2ª parcela, até 20 de dezembro</span><b id="o-second"></b></div>
     </div>
   </section>
 </main>
@@ -216,21 +255,25 @@
 <footer>
   <div></div>
   <div>
-    <p>Cálculo para empregado com carteira assinada, sem outros descontos como vale-transporte, plano de saúde ou pensão. O imposto usa o que for maior entre as deduções legais e o desconto simplificado de R$ 607,20.</p>
+    <p>Cálculo para empregado com carteira assinada, sem outros descontos como vale-transporte, plano de saúde ou pensão. No salário e nas férias, o imposto usa o que for maior entre as deduções legais e o desconto simplificado de R$ 607,20; no 13º, a lei só permite as deduções legais. As férias consideram um período inteiro pago de uma vez, tributado à parte do salário do mês.</p>
     <p>Fontes: Portaria Interministerial MPS/MF nº 13/2026 (INSS), tabela mensal da Receita Federal para 2026 e Lei 15.270/2025 (redução do imposto). Código aberto no <a href="https://github.com/renanfever-collab/br-net-salary">GitHub</a>.</p>
   </div>
 </footer>
 
 <script type="module">
-  import { calculateNetSalary } from "./netSalary.js";
+  import { calculateNetSalary, calculateVacation, calculateThirteenth } from "./netSalary.js";
 
   const $ = (id) => document.getElementById(id);
   const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const plain = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pct = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const MODES = ["salario", "ferias", "decimo"];
 
+  let mode = MODES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "salario";
   let deps = 0;
+  let months = 12;
+  let bandsOpen = false;
   let shownNet = 0;
   let frame = 0;
 
@@ -240,9 +283,7 @@
     return clean ? Number(clean) : NaN;
   };
 
-  const paintNet = (value) => {
-    $("o-net").innerHTML = `<small>R$</small>${plain.format(value)}`;
-  };
+  const paintNet = (value) => { $("o-net").innerHTML = `<small>R$</small>${plain.format(value)}`; };
 
   // The net figure rolls to its new value; one short motion that shows what changed.
   const animateNet = (target) => {
@@ -264,57 +305,103 @@
     $("b-irrf").style.flexBasis = `${irrf * 100}%`;
   };
 
+  const row = (k, v, kind = "", sub = "") =>
+    `<div class="row ${kind}"><div class="row-head"><span class="k">${k}${sub ? `<span class="sub">${sub}</span>` : ""}</span><span class="v">${v}</span></div></div>`;
+
+  const inssRow = (r, base) =>
+    `<details class="row minus" id="inss-row"${bandsOpen ? " open" : ""}><summary class="row-head"><span class="k">INSS<span class="toggle"></span></span><span class="v">− ${brl.format(r.inss)}</span></summary><ul class="bands">${r.inssBrackets
+      .map((b) => `<li><span>${pct.format(b.rate)} sobre ${brl.format(Math.min(base, b.upTo) - b.from)}</span><span>${brl.format(b.amount)}</span></li>`)
+      .join("")}</ul></details>`;
+
+  const taxNote = (r, base) =>
+    r.reduction > 0 ? `A isenção de 2026 abateu ${brl.format(r.reduction)}`
+      : r.taxBeforeReduction === 0 ? "Valor na faixa isenta da tabela"
+      : base > 7350 ? "Acima de R$ 7.350, sem a isenção de 2026" : "";
+
+  const taxRow = (r, base) => row("Imposto de renda", r.irrf === 0 ? "Isento" : "− " + brl.format(r.irrf), "minus", taxNote(r, base));
+
+  const reductionLine = (r, when) =>
+    r.irrf === 0 && r.reduction > 0 ? ` Sem a isenção de 2026, você pagaria ${brl.format(r.reduction)} de imposto ${when}.`
+      : r.reduction > 0 ? ` A isenção de 2026 deixa ${brl.format(r.reduction)} a mais no seu bolso ${when}.` : "";
+
+  const VIEWS = {
+    salario(salary) {
+      const r = calculateNetSalary(salary, deps);
+      return {
+        eyebrow: "Você recebe por mês", total: r.gross, r,
+        rows: row("Salário bruto", brl.format(r.gross)) + inssRow(r, r.gross) + taxRow(r, r.gross),
+        verdict: `<em>${pct.format(r.net / r.gross)}</em> do seu salário bruto cai na conta.` + reductionLine(r, "todo mês"),
+      };
+    },
+    ferias(salary) {
+      const r = calculateVacation(salary, { sellTenDays: $("sell").checked, dependents: deps });
+      const total = r.taxable + r.soldDaysPay;
+      return {
+        eyebrow: `Você recebe pelas férias de ${r.restDays} dias`, total, r,
+        rows: row(`Férias de ${r.restDays} dias`, brl.format(r.vacationPay)) + row("Um terço de férias", brl.format(r.vacationThird))
+          + (r.soldDaysPay ? row("Venda de 10 dias, com um terço", brl.format(r.soldDaysPay), "free", "Sem INSS e sem imposto") : "")
+          + inssRow(r, r.taxable) + taxRow(r, r.taxable),
+        verdict: `Pago até dois dias antes de você sair de férias.` + reductionLine(r, "nestas férias"),
+      };
+    },
+    decimo(salary) {
+      const r = calculateThirteenth(salary, months, deps);
+      $("o-first").textContent = brl.format(r.firstInstallment);
+      $("o-second").textContent = brl.format(r.secondInstallment);
+      return {
+        eyebrow: "Você recebe de 13º salário", total: r.gross, r,
+        rows: row(months === 12 ? "13º salário" : `13º salário, ${months} de 12 meses`, brl.format(r.gross)) + inssRow(r, r.gross) + taxRow(r, r.gross),
+        verdict: `Em duas parcelas: a primeira sem descontos, a segunda com o INSS e o imposto do 13º inteiro.` + reductionLine(r, "neste 13º"),
+      };
+    },
+  };
+
   function render() {
+    for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-selected", String(b.dataset.mode === mode));
+    $("f-months").hidden = mode !== "decimo";
+    $("f-sell").hidden = mode !== "ferias";
+    $("o-plan").hidden = mode !== "decimo";
     $("deps").textContent = deps;
     $("deps-minus").disabled = deps === 0;
-    const gross = parseBRL($("gross").value);
-    const statement = $("statement");
+    $("months").textContent = months;
+    $("months-minus").disabled = months === 1;
+    $("months-plus").disabled = months === 12;
 
-    if (!(gross > 0)) {
+    const salary = parseBRL($("gross").value);
+    const statement = $("statement");
+    if (!(salary > 0)) {
       statement.classList.add("empty");
       animateNet(0);
       $("o-verdict").textContent = "Digite o salário bruto para ver quanto chega até você.";
-      for (const id of ["o-gross", "o-inss", "o-irrf"]) $(id).textContent = "–";
-      $("o-irnote").textContent = "";
-      $("o-bands").innerHTML = "";
+      $("o-rows").innerHTML = "";
+      $("o-plan").hidden = true;
       setSplit(0, 0, 0);
       return;
     }
     statement.classList.remove("empty");
 
-    const r = calculateNetSalary(gross, deps);
-    animateNet(r.net);
-    $("o-gross").textContent = brl.format(r.gross);
-    $("o-inss").textContent = "− " + brl.format(r.inss);
-    $("o-irrf").textContent = r.irrf === 0 ? "Isento" : "− " + brl.format(r.irrf);
-
-    $("o-bands").innerHTML = r.inssBrackets
-      .map((b) => `<li><span>${pct.format(b.rate)} sobre ${brl.format(Math.min(r.gross, b.upTo) - b.from)}</span><span>${brl.format(b.amount)}</span></li>`)
-      .join("");
-
-    $("o-irnote").textContent =
-      r.reduction > 0
-        ? `A isenção de 2026 abateu ${brl.format(r.reduction)}`
-        : r.taxBeforeReduction === 0
-          ? "Salário na faixa isenta da tabela"
-          : "Acima de R$ 7.350, sem a isenção de 2026";
-
-    const share = r.net / r.gross;
-    let verdict = `<em>${pct.format(share)}</em> do seu salário bruto cai na conta.`;
-    if (r.irrf === 0 && r.reduction > 0) verdict += ` Sem a isenção de 2026, você pagaria ${brl.format(r.reduction)} de imposto todo mês.`;
-    else if (r.reduction > 0) verdict += ` A isenção de 2026 deixa ${brl.format(r.reduction)} a mais no seu bolso todo mês.`;
-    $("o-verdict").innerHTML = verdict;
-
-    setSplit(share, r.inss / r.gross, r.irrf / r.gross);
+    const v = VIEWS[mode](salary);
+    $("o-eyebrow").textContent = v.eyebrow;
+    animateNet(v.r.net);
+    $("o-rows").innerHTML = v.rows;
+    $("o-verdict").innerHTML = v.verdict;
+    setSplit(v.r.net / v.total, v.r.inss / v.total, v.r.irrf / v.total);
+    $("inss-row").addEventListener("toggle", (e) => { bandsOpen = e.target.open; });
   }
 
+  for (const b of document.querySelectorAll(".tabs button")) {
+    b.addEventListener("click", () => { mode = b.dataset.mode; history.replaceState(null, "", "#" + mode); render(); });
+  }
   $("gross").addEventListener("input", render);
   $("gross").addEventListener("blur", () => {
     const v = parseBRL($("gross").value);
     if (v > 0) $("gross").value = plain.format(v);
   });
+  $("sell").addEventListener("change", render);
   $("deps-minus").addEventListener("click", () => { deps = Math.max(0, deps - 1); render(); });
   $("deps-plus").addEventListener("click", () => { deps = Math.min(20, deps + 1); render(); });
+  $("months-minus").addEventListener("click", () => { months = Math.max(1, months - 1); render(); });
+  $("months-plus").addEventListener("click", () => { months = Math.min(12, months + 1); render(); });
   render();
 </script>
 </body>
