@@ -1,0 +1,14 @@
+{
+  "name": "br-net-salary",
+  "version": "1.0.0",
+  "description": "Brazilian net salary calculator: INSS and IRRF with the 2026 tables, including the Law 15.270/2025 income tax reduction.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test src/*.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
